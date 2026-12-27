@@ -2,7 +2,7 @@
 // the train's windows, while the counter stays fixed in the foreground.
 (()=>{
  const cvs=document.querySelector('#coach'), c=cvs.getContext('2d',{alpha:false});
- const dealer=new Image;dealer.src='dealer.png';
+ const dealer=new Image(),fallback=new Image();
  const still=matchMedia('(prefers-reduced-motion: reduce)');
  let W,H=148,M,seed,flakes=[],back=document.createElement('canvas'),g;
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -80,9 +80,10 @@
    for(let x=M-20*Math.ceil(W/40);x<W;x+=20){box(x+1,108,18,29,'#6b283b');box(x+2,108,15,3,'#863345');box(x+2,111,2,26,'#813047');box(x+17,111,2,26,'#541f34')}
    if(W>208){lamp(M-w,90);lamp(M+w,90)}
    box(0,127,W,21,outline);box(0,128,W,8,'#733536');box(0,128,W,1,'#d0834d');box(0,134,W,1,'#96533d');
-   if(dealer.naturalWidth){
-     c.save();c.beginPath();c.rect(0,0,W,136);c.clip();c.translate(M-56,0);
-     actor.paint(c,dealer,performance.now(),DealerSet.cue,still.matches);c.restore();
+   if(dealer.complete && dealer.naturalWidth){
+     actor.paint(c,dealer,performance.now(),DealerSet.cue,still.matches,M-56);
+   } else if(fallback.complete && fallback.naturalWidth){
+     c.drawImage(fallback,0,0,112,136,M-56,0,112,136);
    }
    box(0,136,W,12,outline);box(0,137,W,2,'#a35836');box(0,139,W,1,'#f4be67');box(0,140,W,3,'#57282e');box(0,143,W,5,'#0b383b');box(0,146,W,1,'#997341');
    let dx=Math.min(182,Math.floor(W*.407));
@@ -92,7 +93,9 @@
  function size(){
    W=Math.max(148,Math.round(cvs.clientWidth/cvs.clientHeight*H));M=Math.floor(W/2);back.width=cvs.width=W;back.height=cvs.height=H;c.imageSmoothingEnabled=false;landscape();draw(0)
  }
- new ResizeObserver(size).observe(cvs);dealer.onload=size;size();
+ new ResizeObserver(size).observe(cvs);
+ dealer.onload=fallback.onload=()=>draw(still.matches?0:performance.now()/54);
+ dealer.src='snow-cels.webp?v=4';fallback.src='dealer.png';size();
  still.addEventListener?.("change",size);
  window.addEventListener('tablechange',()=>{if(still.matches)draw(0)});
  let n=0;function frame(t){if(!document.hidden&&!still.matches&&t-n>=30){draw(t/54);n=t}requestAnimationFrame(frame)}requestAnimationFrame(frame)

@@ -1,66 +1,207 @@
-// Player's right hand. Palm and fingertips are beneath the moving card;
-// a separate thumb can press the face without obscuring the printed rank.
-(()=>{
- const {pen,canvas,pulse,mix,ease}=PX;
- const back=canvas(100,230),front=canvas(100,230);
- const shadow='#462334',rose='#b96253',skin='#f5b283',lit='#ffdbac';
- for(const [z,layer] of [[19,back],[21,front]]){
-   layer.style.cssText='position:fixed;left:0;top:0;z-index:'+z+';image-rendering:pixelated;pointer-events:none;transform-origin:0 0';
-   layer.setAttribute('aria-hidden','true')
- }
- function drawGrip(grip){
-   let c=back.getContext('2d');c.clearRect(0,0,100,230);
-   let {poly,line}=pen(c,14,27);
-   // Fingers curl around the far edge, from index to little finger.
-   for(let i=3;i>=0;i--){
-     let x=9+i*4,y=1+i*4-Math.round(grip*4),w=i===3?4:5;
-     let f=pen(c,x+14,y+27,-.35+.27*grip+.06*i);
-     f.poly(shadow,[-w,-3,-1,-6,2,-5,4,-1,5,14,1,19,-3,16]);
-     f.poly(rose,[-w+1,-3,0,-5,2,-3,3,0,4,13,-2,15]);
-     f.poly(skin,[-w+1,-3,0,-5,2,-3,2,4,0,8,-2,6]);
-     f.line(lit,[-2,-3,0,-4,1,-4]);f.line(rose,[-2,3,1,2])
-   }
-   poly(shadow,[0,15,4,7,15,6,23,10,28,15,31,23,31,30,44,43,22,57,12,40,1,31,-2,24]);
-   poly(rose,[1,16,6,9,15,7,23,12,28,19,29,29,41,45,24,52,13,39,2,30,0,25]);
-   poly(skin,[3,15,15,8,22,11,27,18,27,27,23,34,33,45,23,48,12,36,4,29,1,24]);
-   line('#cf7e62',[8,26,11,21,18,18,25,19]);line('#ffcd97',[14,9,21,12,24,15],2);
-   // Buttoned red coat, linen cuff and a narrow embroidered gold stripe.
-   poly(shadow,[10,43,31,30,38,34,47,48,25,66,10,47]);
-   poly('#bf9289',[12,44,32,32,37,36,43,47,24,59]);
-   poly('#ffebc4',[13,44,31,33,33,36,19,49]);
-   poly(shadow,[11,51,37,35,43,36,92,91,95,222,57,222,39,113,20,68,13,61]);
-   poly('#511f36',[13,52,39,37,42,38,83,92,92,221,59,221,41,111,20,65]);
-   poly('#852d44',[13,52,32,40,40,40,34,48,53,78,29,71]);
-   poly('#ad4b4b',[16,53,37,39,39,41,18,56]);
-   line('#e89e54',[16,56,39,41],2);line('#ffe492',[17,56,37,43]);
-   poly('#c88438',[29,56,32,52,36,53,36,57,32,59]);line('#ffdc84',[31,55,33,53,35,54],2);
-   c=front.getContext('2d');c.clearRect(0,0,100,230);
-   // Thumb bends at two joints as the pad closes over the lower corner.
-   const t=pen(c,14+18,27+23,.85*grip-.55);
-   t.poly(shadow,[-4,5,-9,3,-12,-2,-16,-8,-15,-12,-11,-14,-7,-12,-3,-7,1,-5,4,2,4,5]);
-   t.poly(rose,[-4,5,-9,2,-13,-5,-15,-9,-14,-12,-11,-13,-8,-11,-4,-6,0,-4,3,0,3,5]);
-   t.poly(skin,[-5,5,-7,2,-12,-5,-14,-10,-13,-12,-10,-12,-6,-9,-4,-6,0,-4,2,3,2,6]);
-   t.poly('#ffe0be',[-13,-10,-12,-12,-10,-12,-7,-9,-10,-6,-12,-7]);
-   t.line('#e28f71',[-10,-5,-6,-8]);t.line(lit,[-6,-8,-4,-5,0,-3])
- }
- function hide(){back.remove();front.remove()}
- function frame(e,p,box){
-   if(p>=1.449){hide();return}
-   const sw=e.kind==='swap',catching=p<.66&&!sw;
-   let w=catching?document.querySelector('#me .card')?.getBoundingClientRect().width:box.w;
-   w=w||box.w;
-   const zoom=w/34;
-   let hold=sw?pulse(p,-.24,.015,.96,1.27):pulse(p,.46,.7,.94,1.26);
-   let reach=sw?pulse(p,-.35,-.02,1,1.44):pulse(p,-.07,.58,1,1.45);
-   if(!reach){hide();return}
-   const x=catching?box.catchX:box.cx,y=catching?box.catchY:box.cy;
-   const shift=1-reach;const left=x-14*zoom+shift*w*.82,top=y-27*zoom+shift*(innerHeight-y+1.35*w);
-   const angle=catching?0:box.angle;
-   drawGrip(Math.round(hold*8)/8);
-   for(let layer of [back,front]){
-     if(!layer.isConnected)document.body.appendChild(layer);
-     layer.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0) scale('+zoom+') translate(14px,27px) rotate('+angle+'rad) translate(-14px,-27px)'
-   }
- }
- window.PlayerHand=Object.freeze({frame,hide})
+// The right hand of the passenger. Five inked poses with the thumb on
+// the near side of the card and the curled fingers on the far side.
+(() => {
+  'use strict';
+  const {canvas, pen} = PX;
+  const ink='#201624', low='#3c1f30', red='#682d41', mid='#974252', rim='#c36b62', glint='#f1a16d';
+  const W=144,H=208, X=16,Y=18;
+  const frames=[];
+
+  function grip(c) {
+    const {poly,line,dot}=pen(c,X,Y);
+    // A folded linen cuff inside a short gold-edged navy coat sleeve.
+    poly(ink,[0,21,15,12,24,22,10,33]);
+    poly('#bd9391',[2,21,15,14,21,22,9,29]);
+    poly('#f6d7ad',[2,21,13,15,14,17,4,24]);
+    line('#fff1c9',[3,21,12,16]);
+    poly(ink,[3,26,19,16,23,16,34,28,35,32,53,51,76,86,111,131,127,154,127,208,88,208,53,131,28,76,13,46,10,44,3,29]);
+    poly('#242336',[5,27,20,17,23,18,33,29,34,33,52,52,75,86,126,155,126,207,90,207,52,125,15,47,11,43]);
+    poly('#343049',[11,32,26,23,32,30,32,35,42,44,33,40,41,53,29,45,23,47,16,42]);
+    poly('#413a51',[17,39,25,30,24,37,29,40,22,39,20,43]);
+    poly('#37344c',[26,50,34,54,47,69,40,66,50,85,37,72]);
+    poly('#171829',[12,43,24,49,32,67,28,65,40,93,18,51]);
+    line('#534662',[30,37,35,40,40,45]);
+    line('#171728',[9,38,28,25],2);
+    line('#ac6a47',[7,32,24,21],2);
+    line('#efb461',[7,32,19,24,23,22]);
+    line('#ffdfa0',[9,31,14,28]);
+    line('#bc8055',[9,36,26,25]);
+    dot(ink,21,31,5,5);dot('#ae663f',22,31,3,4);dot('#ecc17b',22,31,3,2);dot('#fff3be',22,31);
+  }
+
+  // As the fingers close, the cuff turns outward and the folds compress.
+  function reaching(c) {
+    const {poly,line,dot}=pen(c,X,Y);
+    poly(ink,[-2,20,16,14,21,25,4,31]);
+    poly('#bd9391',[0,21,15,16,19,25,5,29]);
+    poly('#f6d7ad',[0,21,13,17,15,20,3,25]);line('#fff1c9',[1,21,10,18]);
+    poly(ink,[0,25,20,17,24,21,30,35,30,40,45,65,82,144,102,199,62,199,20,87,9,48,6,44]);
+    poly('#242336',[2,26,20,19,23,22,29,36,29,40,44,65,81,144,100,198,64,198,21,87,10,47,7,43]);
+    poly('#343049',[8,33,24,26,28,36,26,39,36,49,26,45,30,55,20,49,14,48,11,43]);
+    poly('#413a51',[14,40,21,36,19,43,22,46,15,44]);
+    poly('#37344c',[22,55,29,60,35,73,30,69,36,90,26,75]);
+    poly('#171829',[10,45,19,53,22,69,23,81,16,66]);
+    line('#171728',[5,37,27,29],2);line('#ac6a47',[4,31,24,23],2);
+    line('#efb461',[4,31,18,26,23,24]);line('#ffdfa0',[6,30,11,28]);line('#bc8055',[5,35,26,27]);
+    dot(ink,19,34,5,5);dot('#ae663f',20,34,3,4);dot('#ecc17b',20,34,3,2);dot('#fff3be',20,34);
+  }
+  function open(c) {
+    const {poly,line,dot}=pen(c,X,Y);
+    poly(ink,[-1,20,16,13,22,24,6,32]);
+    poly('#bd9391',[1,21,15,15,20,24,7,30]);
+    poly('#f6d7ad',[1,21,13,16,14,19,4,25]);line('#fff1c9',[2,21,11,17]);
+    poly(ink,[1,26,20,16,23,18,32,32,33,36,49,59,95,141,121,195,81,195,25,81,11,47,8,44]);
+    poly('#242336',[3,27,20,18,22,19,31,32,32,37,48,59,94,141,119,194,83,194,26,80,12,46,9,43]);
+    poly('#343049',[10,34,25,25,30,33,30,37,39,46,30,43,37,53,26,46,19,48,14,44]);
+    poly('#413a51',[16,39,23,33,22,40,26,43,19,40,17,44]);
+    poly('#37344c',[25,52,31,57,41,72,35,68,42,88,32,74]);
+    poly('#171829',[11,44,21,52,27,68,25,67,33,85,20,69]);
+    line('#534662',[29,39,35,43]);line('#171728',[7,38,28,27],2);
+    line('#ac6a47',[5,32,23,22],2);line('#efb461',[5,32,19,24,23,23]);
+    line('#ffdfa0',[7,31,12,28]);line('#bc8055',[7,36,26,26]);
+    dot(ink,20,33,5,5);dot('#ae663f',21,33,3,4);dot('#ecc17b',21,33,3,2);dot('#fff3be',21,33);
+  }
+  function close(c) {
+    const {poly,line,dot}=pen(c,X,Y);
+    poly(ink,[0,21,15,12,23,23,9,33]);
+    poly('#bd9391',[2,21,15,14,20,23,9,30]);
+    poly('#f6d7ad',[2,21,13,15,14,17,4,24]);line('#fff1c9',[3,21,12,16]);
+    poly(ink,[2,26,19,16,23,17,33,29,34,34,51,55,102,135,127,179,127,201,86,201,27,78,12,47,9,44]);
+    poly('#242336',[4,27,19,17,23,19,32,31,33,35,50,55,101,135,126,180,126,200,88,200,28,77,14,47,10,43]);
+    poly('#343049',[10,33,26,24,32,32,32,36,41,45,32,41,39,53,28,45,22,47,15,43]);
+    poly('#413a51',[17,39,24,31,23,38,28,41,21,39,19,43]);
+    poly('#37344c',[26,51,33,55,44,70,38,67,46,86,35,73]);
+    poly('#171829',[12,44,23,50,29,68,27,66,36,88,19,59]);
+    line('#534662',[30,38,35,41,39,45]);line('#171728',[8,38,28,26],2);
+    line('#ac6a47',[6,32,24,21],2);line('#efb461',[6,32,18,25,23,22]);
+    line('#ffdfa0',[8,31,13,28]);line('#bc8055',[8,36,26,25]);
+    dot(ink,21,32,5,5);dot('#ae663f',22,32,3,4);dot('#ecc17b',22,32,3,2);dot('#fff3be',22,32);
+  }
+
+  function cel(draw) {
+    const rear=canvas(W,H), fore=canvas(40,56);
+    const a=rear.getContext('2d'), b=fore.getContext('2d');
+    const {poly,line}=pen(a,X,Y);
+    // The palm unites all four fingers with the wrist on every drawing.
+    poly(ink,[-8,0,-3,-6,7,-6,14,1,17,9,16,16,7,22,1,23,-5,16,-8,10]);
+    poly(low,[-7,1,0,-5,7,-4,14,3,16,10,15,15,7,21,2,22,-4,15,-7,10]);
+    poly(red,[-5,0,3,-4,10,0,13,8,12,13,6,18,0,18,-5,11]);
+    line(mid,[0,17,4,18,10,15]);
+    draw(pen(a,X,Y),pen(b,X,Y));
+    [reaching,open,close,grip,close][frames.length](a);
+    frames.push([rear,fore]);
+  }
+
+  // 0. The open hand comes up, index extended, little finger still curled.
+  cel((a,b)=>{
+    a.poly(ink,[-9,7,-12,-4,-11,-12,-8,-14,-5,-13,-4,-7,-2,-15,2,-16,5,-14,6,-6,9,-9,12,-8,14,-3,17,-3,18,2,17,8,13,12,0,10]);
+    a.poly(red,[-9,4,-11,-4,-10,-11,-8,-13,-6,-12,-5,-4,-4,1,-1,-12,1,-15,4,-13,5,-4,4,3,8,-6,11,-7,13,-3,11,5,15,-2,17,0,16,6,13,10,2,10]);
+    a.line(mid,[-10,-5,-9,-11,-8,-12,-7,-11],2); a.line(rim,[-10,-7,-9,-11,-8,-12]);
+    a.line(mid,[-2,-5,0,-13,2,-14,3,-12],2);a.line(rim,[-1,-9,1,-14,2,-14]);
+    a.line(mid,[7,-2,9,-6,11,-6],2);a.line(rim,[9,-6,10,-6]);a.line(mid,[14,1,15,-1,16,0]);
+    a.line(low,[-5,3,-3,-2]);a.line(low,[3,-3,4,3,2,7]);a.line(low,[12,-3,10,4,11,7]);
+    a.line(mid,[-6,7,-2,4,3,4]);
+    b.poly(ink,[2,9,3,4,10,-4,13,-4,16,-1,16,3,13,8,13,13,9,17,4,18,1,15]);
+    b.poly(red,[2,11,5,4,11,-3,14,-2,15,1,11,8,12,12,8,16,4,17]);
+    b.poly(mid,[4,9,6,3,11,-3,14,-1,13,3,9,7,10,11,5,14]);
+    b.line(rim,[6,5,10,-1,12,-2,13,-1]); b.line(low,[9,4,12,5]);
+  });
+
+  // 1. Spread the pinch and offer the palm to the arriving card.
+  cel((a,b)=>{
+    a.poly(ink,[-8,5,-12,-6,-11,-11,-8,-13,-4,-12,0,-8,0,-11,4,-12,7,-10,9,-6,12,-6,15,-2,15,1,17,2,18,7,15,12,-3,10]);
+    a.poly(red,[-7,2,-11,-6,-10,-10,-7,-12,-4,-11,1,-4,1,-10,4,-11,7,-8,8,-2,10,-5,12,-5,14,-2,14,6,16,2,17,6,14,11,0,9]);
+    a.line(mid,[-9,-6,-9,-10,-7,-11,-4,-10,-1,-5],2);a.line(rim,[-10,-8,-9,-10,-7,-11,-5,-11]);
+    a.line(mid,[1,-6,2,-10,5,-9,7,-5],2);a.line(rim,[2,-10,4,-10,6,-8]);
+    a.line(mid,[9,-2,10,-4,12,-3,13,-1],2);a.line(mid,[15,3,16,5]);a.line(low,[-5,-7,0,-2,2,2]);a.line(low,[7,-7,9,2,7,4]);a.line(low,[14,2,13,6]);
+    b.poly(ink,[1,9,1,3,4,-5,7,-7,11,-6,13,-3,12,3,14,9,12,14,7,18,3,17,0,13]);
+    b.poly(red,[2,10,2,4,5,-5,8,-6,11,-4,11,3,13,9,10,14,5,17,1,13]);
+    b.poly(mid,[2,9,3,2,5,-4,8,-6,10,-3,8,4,10,8,8,13,4,14]);
+    b.line(rim,[3,6,4,1,6,-4,8,-5,9,-4]);b.line(low,[6,2,10,3]);b.line(rim,[5,12,5,9]);
+  });
+
+  // 2. The fingertips fold behind the edge before the thumb makes contact.
+  cel((a,b)=>{
+    a.poly(ink,[-10,-7,-9,-11,-6,-12,0,-11,4,-8,8,-7,11,-3,14,-2,16,3,17,9,12,12,-7,10]);
+    a.poly(red,[-9,-7,-8,-10,-5,-11,0,-10,3,-7,7,-6,10,-2,13,-1,15,3,16,9,11,11,-7,9]);
+    a.poly(mid,[-8,-8,-6,-11,-1,-10,2,-8,4,-3,1,-2,-3,-6,-7,-6]);
+    a.line(rim,[-7,-10,-4,-11,0,-10,2,-8]);a.line(low,[-7,-5,-2,-5,3,-2]);
+    a.line(mid,[4,-5,7,-5,9,-2,10,1],2);a.line(rim,[5,-6,7,-5,9,-3]);
+    a.line(low,[0,0,5,-1,9,3]);a.line(mid,[11,-1,13,1,14,4]);a.line(low,[10,5,15,6]);
+    b.poly(ink,[1,13,-3,4,-4,-3,-2,-6,2,-6,5,-4,7,0,11,4,13,10,11,14,5,18,1,16]);
+    b.poly(red,[2,14,-2,5,-3,-2,-1,-5,2,-5,5,-2,6,1,10,5,12,10,10,14,5,17]);
+    b.poly(mid,[1,9,-2,0,-1,-5,2,-5,4,-2,4,1,9,6,8,10,4,13]);
+    b.line(rim,[-2,-1,-2,-3,0,-5,2,-4]); b.line(low,[1,3,5,1]);b.line(rim,[3,6,5,10]);
+  });
+
+  // 3. The thumb presses the blank outside margin, below the center pip.
+  cel((a,b)=>{
+    a.poly(ink,[-9,-5,-8,-10,-5,-11,1,-10,5,-7,6,-5,9,-5,12,-2,13,1,16,4,17,10,13,12,-7,10]);
+    a.poly(red,[-8,-5,-7,-9,-4,-10,0,-9,4,-7,5,-4,8,-4,11,-1,12,2,15,5,16,9,12,11,-6,8]);
+    a.poly(mid,[-7,-8,-5,-10,0,-9,3,-7,4,-4,-1,-4,-6,-5]);
+    a.line(rim,[-5,-10,-1,-9,1,-9,3,-7]);a.line(low,[-6,-4,1,-4,5,-2]);a.line(mid,[5,-3,8,-3,10,1],2);
+    a.line(rim,[6,-4,8,-4,10,-2]);a.line(low,[5,1,10,3]);a.line(mid,[12,3,14,5,14,7]);a.line(low,[11,7,15,8]);
+    b.poly(ink,[-8,-2,-6,-5,-2,-5,3,-1,5,2,10,5,12,10,10,15,5,18,1,15,-1,8,-6,4]);
+    b.poly(red,[-7,-2,-5,-4,-2,-4,2,-1,4,3,9,6,11,10,9,14,5,17,2,14,0,7,-5,4]);
+    b.poly(mid,[-6,-2,-5,-4,-2,-4,1,-1,2,3,7,6,9,10,6,13,3,11,1,6,-4,3]);
+    b.line(rim,[-6,-2,-5,-3,-2,-3,0,-1]);b.dot(glint,-5,-3);b.line(low,[-2,4,2,2]);b.line(rim,[2,5,5,8,5,10]);
+  });
+
+  // 4. The relaxed thumb rolls away before the wrist withdraws.
+  cel((a,b)=>{
+    a.poly(ink,[-11,-5,-9,-10,-5,-11,-1,-10,4,-7,8,-7,11,-4,12,-2,15,0,16,4,17,8,15,12,-8,11]);
+    a.poly(red,[-10,-4,-8,-9,-5,-10,-1,-9,3,-6,7,-6,10,-3,11,-1,14,1,15,5,16,8,14,11,-7,10]);
+    a.line(mid,[-8,-7,-6,-9,-2,-8,2,-6,5,-2],2);a.line(rim,[-7,-9,-5,-10,-1,-9,1,-7]);
+    a.line(low,[-7,-5,-3,-5,2,-1,3,1]);a.line(mid,[5,-5,8,-5,10,-1],2);a.line(rim,[5,-6,8,-5]);
+    a.line(low,[2,-2,7,1,10,4]);a.line(mid,[12,0,14,3,14,5]);a.line(low,[10,5,15,6]);
+    b.poly(ink,[0,11,-2,5,-2,-1,0,-4,3,-5,6,-3,8,2,12,7,12,12,8,16,3,18,1,16]);
+    b.poly(red,[1,11,-1,4,-1,-1,1,-3,3,-4,6,-2,7,3,11,7,11,11,7,16,3,17]);
+    b.poly(mid,[2,9,0,2,1,-3,3,-4,5,-2,5,3,9,8,7,12,4,14]);
+    b.line(rim,[0,1,1,-2,3,-3,4,-2]);b.line(low,[1,4,6,2]);b.line(rim,[3,7,5,10]);
+  });
+
+  // [cel, offset across card in source pixels, distance from hold to
+  // below the viewport in hundredths]. Spacing is authored for each beat.
+  const receive=[
+    [0,20,100],[0,19,98],[0,17,91],[0,14,76],[0,11,56],
+    [0,7,37],[1,4,19],[1,2,7],[1,1,2],[2,0,0],
+    [3,0,0],[3,0,0],[3,0,0],[3,0,0],[3,0,0],
+    [4,1,1],[1,3,7],[1,7,24],[0,12,52],[0,17,84]
+  ];
+  const take=[[0,21,100],[0,19,94],[0,17,79],[0,12,54],[0,8,31],[1,4,14],[1,2,4],[2,0,0]];
+  const give=[[4,1,1],[4,3,5],[1,5,12],[1,7,23],[1,10,39],[0,13,61],[0,17,83],[0,19,97]];
+
+  let current;
+  function hide() {
+    if (current) for (const layer of current) layer.remove();
+    current=null;
+  }
+  function frame(event,p,box) {
+    const swapping=event.kind==='swap';
+    const k=box.cel;
+    const pose=swapping ? k<0 ? take[k+take.length] : k<24 ? [3,0,0] : give[k-24] : receive[k];
+    if (!pose || p>=1.44) return hide();
+    const [n,dx,depth]=pose;
+    const pair=frames[n];
+    const unit=box.w/32;
+    const x=(!swapping && k<10 ? box.catchX : box.cx)+box.w/2;
+    const y=(!swapping && k<10 ? box.catchY : box.cy);
+    const left=Math.round(x+(dx-X)*unit);
+    const top=Math.round(y-Y*unit+(innerHeight+Y*unit-y)*depth/100);
+    if (current!==pair) {
+      hide();current=pair;
+      for (let i=0;i<2;i++) {
+        const l=pair[i];
+        l.style.cssText='position:fixed;z-index:'+(i?21:19)+';pointer-events:none;image-rendering:pixelated';
+        l.setAttribute('aria-hidden','true');
+        document.body.appendChild(l);
+      }
+    }
+    for (const l of pair) {
+      l.style.left=left+'px';l.style.top=top+'px';
+      l.style.width=Math.round(unit*l.width)+'px';
+      l.style.height=Math.round(unit*l.height)+'px';
+    }
+  }
+  window.PlayerHand=Object.freeze({frame,hide});
 })();

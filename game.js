@@ -19,18 +19,22 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 16 16"><path fill-rule="even
 document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i));
 const pref=(k,d)=>{try{return JSON.parse(localStorage.getItem('sn-'+k))??d}catch{return d}};
 function save(k,v){try{localStorage.setItem('sn-'+k,JSON.stringify(v))}catch{}}
-let activated=false,volume=pref('music',38),fx=pref('fx',true),audio=$('jazz');
-$('fx').checked=fx;$('music').value=volume;
+let activated=false,volume=pref('music',38),fx=pref('fx',true),voice=pref('voice',true),speaking=false,audio=$('jazz');
+$('voice').checked=voice;$('fx').checked=fx;$('music').value=volume;
+function duck(on){
+ speaking=on;audio.volume=volume/100*(speaking ? .43 : 1)
+}
 function mix(){
- $('vol').textContent=volume+'%';audio.volume=volume/100;
- $('sound').firstElementChild.innerHTML=icon(volume||fx?'sound':'muted');
+ $('vol').textContent=volume+'%';duck(speaking);
+ $('sound').firstElementChild.innerHTML=icon(volume||fx||voice?'sound':'muted');
  if(!activated)return;
- Foley.enable(fx);
+ Foley.enable(fx);DealerVoice.enable(voice,duck);
  if(volume&&!document.hidden){if(audio.paused)audio.play().catch(()=>{})}else audio.pause()
 }
 mix();document.addEventListener('click',()=>{activated=true;mix()},{capture:true,once:true});
 document.addEventListener('visibilitychange',mix);
 $('music').oninput=e=>{volume=+e.target.value;save('music',volume);mix()};
+$('voice').onchange=e=>{voice=e.target.checked;save('voice',voice);mix()};
 $('fx').onchange=e=>{fx=e.target.checked;save('fx',fx);mix();Foley.play('click')};
 function modal(which){['helpPanel','exitPanel','audioPanel','giftPanel'].forEach(id=>visible(id,id===which));$('dialog').showModal();Foley.play('click')}
 $('sound').onclick=()=>modal('audioPanel');$('rules').onclick=$('how').onclick=()=>modal('helpPanel');
@@ -39,7 +43,7 @@ $('full').hidden=!document.fullscreenEnabled;
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{note('이 브라우저에서는 전체 화면을 지원하지 않습니다.')}};
 let noteTimer;function note(s){clearTimeout(noteTimer);$('note').textContent=s;visible('note',true);noteTimer=setTimeout(()=>visible('note',false),2450)}
 let pending=null;
-function dismiss(){pending=null;DealerSet.reset();window.dispatchEvent(new Event('tablechange'));if(!$('giftPanel').hidden&&$('dialog').open)$('dialog').close()}
+function dismiss(){pending=null;DealerSet.reset();DealerVoice.clear();window.dispatchEvent(new Event('tablechange'));if(!$('giftPanel').hidden&&$('dialog').open)$('dialog').close()}
 let game=null,room=null,view=null,role='',key='',busy=false,status='',swapping=false,startedAt=0,slowTimer,moveAt=0;
 const linkFor=code=>location.href.split('#')[0]+'#join='+code;
 const show=(screen)=>{
@@ -96,16 +100,23 @@ function move(action,index){
  try{BJ.act(game,0,action,index);render(BJ.view(game,0))}catch(e){note(e.message)}
 }
 document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>move(b.dataset.move));
+const bottleCount=v=>v?.bottles?.length??(v?.bottleBy==null?0:1);
+let giftStage=0;
 $('bottle').onclick=()=>{
  const me=view?.players[view.seat];
  if(DealerSet.playing||!me?.canBuyBottle)return;
+ giftStage=bottleCount(view);
+ $('giftTitle').textContent=giftStage?'두 번째 병을 선물할까요?':'딜러에게 한 병 선물';
+ $('giftEffect').textContent=giftStage?'한 병을 더 비우면 취기가 올라, 딜러가 잠깐 휘청이며 균형을 잡습니다.':'딜러가 한 병을 단숨에 비웁니다. 볼이 발그레해지고 몸짓이 한결 느긋해집니다.';
  $('balance').textContent=fmt(me.chips)+' → '+fmt(me.chips-500);
  modal('giftPanel')
 };
 $('keep').onclick=()=>$('dialog').close();
 $('buy').onclick=()=>{
  if(DealerSet.playing||busy||!view?.players[view.seat].canBuyBottle)return;
- $('dialog').close();move('bottle')
+ $('dialog').close();
+ if(giftStage!==bottleCount(view))return;
+ move('bottle',giftStage)
 };
 $('drink').onclick=()=>{if(DealerSet.playing)return;swapping=true;Foley.play('click');render(view)};
 $('cancel').onclick=()=>{swapping=false;render(view)};
@@ -119,15 +130,16 @@ function render(v){
  const isNew=!prev||v.round!==prev.round||(prev.phase==='final'&&v.phase!=='final');
  const p=v.players[v.seat],other=v.players[1-v.seat],done=v.phase!=='play',final=v.phase==='final',lost=room&&status!=='playing';
  if(isNew||p.done||!p.canSwap)swapping=false;
- const bought=v.bottleBy!=null;
- if(bought&&$('dialog').open&&!$('giftPanel').hidden)$('dialog').close();
- $('giftLabel').innerHTML=bought?'살짝 취함<small>'+(v.seat===v.bottleBy?'내 선물':'친구 선물')+'</small>':'한 병 선물<small>500칩</small>';
- $('bottle').classList.toggle('given',bought);
+ const stage=bottleCount(v);
+ if((stage!==giftStage||done||!p.canBuyBottle)&&$('dialog').open&&!$('giftPanel').hidden)$('dialog').close();
+ $('giftLabel').innerHTML=['한 병 선물<small>500칩</small>','살짝 취함<small>한 병 더 · 500칩</small>','취기 가득<small>2병 완료</small>'][stage];
+ $('bottle').classList.toggle('given',stage===2);
+ $('bottle').classList.toggle('warm',stage===1);
  $('bottle').disabled=busy||!!lost||swapping||!p.canBuyBottle;
- $('bottle').title=bought?'이번 판이 끝날 때까지 살짝 취한 상태입니다.':p.chips<500?'칩이 부족합니다.':'딜러에게 한 병 선물하기';
+ $('bottle').title=stage===2?'두 병을 모두 선물했습니다. 이번 판이 끝날 때까지 취기가 유지됩니다.':p.chips<500?'한 병에 500칩이 필요합니다.':stage?'두 번째 병 선물하기':'딜러에게 한 병 선물하기';
  $('round').textContent='ROUND '+v.round+' / 5';
  $('steps').innerHTML='<em class="lit"></em>'.repeat(v.round)+'<em></em>'.repeat(5-v.round);
- $('chips').textContent=fmt(p.chips);$('bet').textContent=done?'이번 판 '+signed(p.chips-1000):'베팅 '+fmt(p.bet);
+ $('chips').textContent=fmt(p.chips);$('bet').textContent=done?'이번 판 '+signed(p.chips-1000):(p.bet?'베팅 '+fmt(p.bet):'베팅 없이 참여');
  $('dealerScore').textContent=v.dealerTotal;$('myScore').textContent=p.total;
  paintCards($('dealer'),v.dealer,null,isNew);paintCards($('me'),p.cards,swapping&&!busy&&!lost?i=>move('swap',i):null,isNew);
  visible('opponent',!!other);
@@ -141,12 +153,12 @@ function render(v){
  const moving=DealerSet.start(prev,v,isNew,old,signal,()=>{
    const latest=pending||view;pending=null;
    if(latest)render(latest)
- });
+ },DealerVoice.speak);
  window.dispatchEvent(new Event('tablechange'));
  if(moving){
    const before=isNew?null:prev.players[v.seat];
    $('chips').textContent=fmt(done?p.chips-p.bet-p.delta:p.chips);
-   $('bet').textContent='베팅 '+fmt(p.bet);
+   $('bet').textContent=(p.bet?'베팅 '+fmt(p.bet):'베팅 없이 참여');
    $('dealerScore').textContent=isNew?'–':prev.dealerTotal;
    $('myScore').textContent=before?.total??'–';
    if(other){

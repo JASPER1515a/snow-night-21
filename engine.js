@@ -5,6 +5,7 @@
   const ante = 50;
   const initial = 1000;
   const bottlePrice = 500;
+  const bottleLimit = 2;
   const returns = {win: 1, loss: -1, push: 0, blackjack: 1.5};
 
   function total(cards) {
@@ -63,7 +64,7 @@
   function start(count = 1) {
     if (count !== 1 && count !== 2) throw new Error('인원은 한 명 또는 두 명으로 설정해 주세요.');
     const players = Array.from({length: count}, () => ({chips: initial, swapRound: 0}));
-    const game = {players, round: 0, bottleBy: null};
+    const game = {players, round: 0, bottles: [], bottleBy: null};
     deal(game);
     return game;
   }
@@ -74,8 +75,10 @@
     const deck = game.deck = shuffledDeck();
     game.dealer = [];
     for (const p of game.players) {
-      p.chips -= ante;
-      Object.assign(p, {cards: [], bet: ante, done: false, ready: false, result: '', delta: 0});
+      // A player below the ante can finish all five rounds without borrowing.
+      const bet = p.chips >= ante ? ante : 0;
+      p.chips -= bet;
+      Object.assign(p, {cards: [], bet, done: false, ready: false, result: '', delta: 0});
     }
     for (let i = 0; i < 2; i++) {
       for (const p of game.players) p.cards.push(deck.pop());
@@ -104,7 +107,7 @@
       else if (points > 21 || dealerNatural) p.result = 'loss';
       else if (house > 21 || points > house) p.result = 'win';
       else p.result = points === house ? 'push' : 'loss';
-      p.delta = p.bet * returns[p.result];
+      p.delta = p.bet ? p.bet * returns[p.result] : 0;
       p.chips += p.bet + p.delta;
     }
     game.phase = game.round === rounds ? 'final' : 'result';
@@ -118,16 +121,20 @@
   }
 
   function canDouble(game, p) {
-    return !p.done && p.cards.length === 2 && p.swapRound !== game.round && p.chips >= p.bet;
+    return !p.done && p.bet > 0 && p.cards.length === 2 && p.swapRound !== game.round && p.chips >= p.bet;
   }
 
   function canSwap(p) {
     return !p.done && p.swapRound === 0;
   }
 
-  // Older saved tables with no bottleBy field also have a bottle available.
+  // Older saves tracked only the buyer of a single bottle.
+  function bottleHistory(game) {
+    return game.bottles ?? (game.bottleBy == null ? [] : [game.bottleBy]);
+  }
+
   function canBuyBottle(game, p) {
-    return game.phase === 'play' && !p.done && game.bottleBy == null && p.chips >= bottlePrice;
+    return game.phase === 'play' && !p.done && bottleHistory(game).length < bottleLimit && p.chips >= bottlePrice;
   }
 
   function act(game, seat, action, index) {
@@ -143,12 +150,17 @@
     }
     if (game.phase !== 'play' || p.done) throw new Error('이번 라운드의 선택이 끝났습니다.');
     switch (action) {
-      case 'bottle':
-        if (game.bottleBy != null) throw new Error('이번 판에는 이미 딜러에게 한 병을 건넸습니다.');
+      case 'bottle': {
+        const bottles = bottleHistory(game);
+        if (bottles.length >= bottleLimit) throw new Error('이번 판에는 이미 두 병을 선물했습니다.');
+        // Two clients can confirm a gift while seeing the same bottle count.
+        if (index !== undefined && index !== bottles.length) throw new Error('선물한 병 수가 바뀌었습니다. 다시 확인해 주세요.');
         if (p.chips < bottlePrice) throw new Error('술 한 병을 사려면 500칩이 필요합니다.');
         p.chips -= bottlePrice;
+        game.bottles = [...bottles, seat];
         game.bottleBy = seat;
         return;
+      }
       case 'hit':
         p.cards.push(game.deck.pop());
         break;
@@ -179,6 +191,7 @@
 
   function view(game, seat) {
     player(game, seat);
+    const bottles = [...bottleHistory(game)];
     const revealed = game.phase !== 'play';
     const dealer = game.dealer.map((c, i) => revealed || i === 0 ? {...c} : null);
     const players = game.players.map((p, i) => {
@@ -191,7 +204,7 @@
         canDouble: canDouble(game, p), canSwap: canSwap(p), canBuyBottle: canBuyBottle(game, p)
       };
     });
-    return {round: game.round, phase: game.phase, bottleBy: game.bottleBy ?? null,
+    return {round: game.round, phase: game.phase, bottles, bottleBy: bottles[bottles.length - 1] ?? null,
       dealer, dealerTotal: total(dealer), players, seat};
   }
 
