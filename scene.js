@@ -95,9 +95,13 @@
  }
  new ResizeObserver(size).observe(cvs);
  dealer.onload=fallback.onload=()=>draw(still.matches?0:performance.now()/54);
- dealer.src='snow-cels.webp?v=4';fallback.src='dealer.png';size();
+ dealer.src='snow-cels.webp?v=5';fallback.src='dealer.png';size();
  still.addEventListener?.("change",size);
  window.addEventListener('tablechange',()=>{if(still.matches)draw(0)});
- let n=0;function frame(t){if(!document.hidden&&!still.matches&&t-n>=30){draw(t/54);n=t}requestAnimationFrame(frame)}requestAnimationFrame(frame)
+ let n=0;function frame(t){
+   // During short gestures present every available refresh, even on 90 Hz screens.
+   if(!document.hidden&&!still.matches&&(DealerSet.playing||t-n>=14)){draw(t/54);n=t}
+   requestAnimationFrame(frame)
+ }requestAnimationFrame(frame)
 })();
 

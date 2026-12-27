@@ -2,7 +2,7 @@
 // same monotonic clock, including when a frame arrives late in a hidden tab.
 (() => {
   'use strict';
-  const art = window.PortraitFrames;
+  const art = window.PortraitFrames, cols = window.CelCols;
   const loops = [
     ['rest','ear','rest','window','smile'],
     ['mild','smile','mild','doze','hiccup'],
@@ -28,8 +28,7 @@
       if (!Number.isFinite(start)) return;
       const frames = art[name+stage];
       if (!frames) return;
-      const bar = name !== 'glass' && name !== 'bottle';
-      actions.push({start,end:start+span(frames),frames,bar});
+      actions.push({name,start,end:start+span(frames),frames});
     };
     add('bottle',cue.bottle);
     if (stage===2 && Number.isFinite(cue.bottle)) add('second',cue.bottle+span(art.bottle2));
@@ -73,7 +72,7 @@
         else idleSince = Math.max(idleSince,clip.end);
       }
     }
-    const draw = id => c.drawImage(img,(id%16)*144,Math.floor(id/16)*136,144,136,left-8,0,144,136);
+    const draw = id => c.drawImage(img,(id%cols)*144,Math.floor(id/cols)*136,144,136,left-8,0,144,136);
     c.imageSmoothingEnabled = false;
     // A voiced take supplies complete replacement poses for its time span.
     // Its grip, eyelids and body share the same exposure times as the action.
@@ -81,15 +80,23 @@
     if(!still && cue.voices){
       for(const [at,line] of cue.voices){
         const track=window.VoiceFrames[line+stage];
-        if(track && now>=at && now-at<span(track)){
+        // A subsequent reveal or deal owns the pose, even if a previous
+        // recording still has a few syllables left.
+        const nextAction = active && active.start>at &&
+          !(line==='start' && active.name==='wind') &&
+          !(line==='hit' && ['wind','return'].includes(active.name)) &&
+          !(line==='bottle2' && active.name==='second');
+        if(track && !nextAction && now>=at && now-at<span(track)){
           take=track;speechTime=now-at;
         }
       }
     }
+    const glass = art[cue.used ? 'bar1' : 'bar0'][0][1];
+    if (active?.name==='bottle') draw(glass);
     if (take) draw(frameAt(take,speechTime));
     else if (active) draw(frameAt(active.frames,now-active.start));
     else draw(frameAt(cycle,still ? 0 : Math.max(0,now-idleSince)%span(cycle)));
-    if (!active || active.bar) draw(art[cue.used ? 'bar1' : 'bar0'][0][1]);
+    if (active?.name!=='glass' && active?.name!=='bottle') draw(glass);
   }
   window.SnowLeopard = Object.freeze({paint,release:[53,112]});
 })();

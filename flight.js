@@ -68,11 +68,14 @@
   // Exposure sheets. Each row specifies horizontal and vertical progress
   // across the table, pixel offsets at card resolution and one drawing.
   const receive = [
-    [0,0,0,0,'packet'],[17,10,4,-4,'cast'],[34,22,7,-7,'sail'],
-    [49,35,8,-9,'back'],[63,49,8,-9,'back'],[75,63,7,-8,'back'],
-    [85,76,5,-6,'turn'],[93,87,3,-4,'edge'],[98,96,1,-1,'peek'],
+    [0,0,0,0,'packet'],[11,6,2,-2,'packet'],[21,13,4,-4,'cast'],
+    [31,20,6,-6,'cast'],[41,28,7,-7,'sail'],[50,36,8,-8,'sail'],
+    [59,44,8,-9,'back'],[67,52,8,-9,'back'],[75,61,7,-8,'back'],
+    [82,70,6,-7,'turn'],[88,78,5,-6,'turn'],[93,85,4,-4,'edge'],
+    [97,92,3,-3,'peek'],[99,97,1,-1,'peek'],[100,100,0,0,'face'],
     [100,100,0,0,'face'],[100,100,0,0,'face'],[100,100,-1,1,'face'],
-    [100,100,-3,3,'face'],[100,100,-4,4,'face'],[100,100,-5,5,'face']
+    [100,100,-2,2,'face'],[100,100,-3,3,'face'],[100,100,-4,4,'face'],
+    [100,100,-5,5,'face'],[100,100,-5,5,'face'],[100,100,-5,5,'face']
   ];
   const table = [
     [0,0,0,0,'packet'],[16,11,3,-3,'cast'],[32,22,5,-5,'sail'],
@@ -85,9 +88,10 @@
     [-5,'peek'],[-4,'face'],[-2,'face'],[-1,'face'],[0,'face']
   ];
   const exchange = [
-    [0,0],[1,1],[3,5],[5,13],[8,25],[11,41],[14,59],[16,76],
-    [17,89],[18,97],[18,100],[18,100],[18,100],[18,97],[17,89],[15,76],
-    [13,60],[11,44],[8,29],[5,17],[3,8],[1,3],[0,1],[0,0]
+    [0,0],[0,1],[1,3],[2,7],[3,12],[5,19],[7,27],[9,36],[11,46],
+    [13,57],[15,68],[16,78],[17,86],[18,93],[18,98],[18,100],[18,100],[18,100],
+    [18,100],[18,98],[17,94],[17,88],[16,80],[15,71],[13,61],[11,51],[9,41],
+    [7,32],[6,24],[4,17],[3,11],[2,6],[1,3],[0,1],[0,0],[0,0]
   ];
 
   function sprite(slot, source, box) {
@@ -148,7 +152,7 @@
       cx += round(dx * unit);
       cy += round((local ? innerHeight + h * .7 - y : h * .45) * depth / 100);
       // The replacement enters the hand below the bottom of the viewport.
-      picture = cel < 11 ? 'old' : 'face';
+      picture = cel < 17 ? 'old' : 'face';
     }
     if (covered && !['packet','cast','sail'].includes(picture)) picture = 'back';
     return {box:{cx,cy,w,h,cel,catchX,catchY}, picture};
@@ -156,6 +160,7 @@
 
   function update(time) {
     let hand;
+    const hands = [];
     for (const [key, slot] of slots) {
       const node = slot.holder.children[slot.index];
       if (!node || !node.isConnected) {
@@ -184,15 +189,25 @@
       const covered = node.dataset.key === back.dataset.key || queue[1]?.event.kind === 'reveal';
       const {box, picture} = pose(item, p, rect, covered);
       if (held && p >= -.35) {
-        // A single hand can receive only one card at a time.
-        const rank = p < 0 ? 0 : p >= 1 ? 1 : 2;
-        if (!hand || rank > hand.rank) hand = {event:e, p, box, rank};
+        hands.push({event:e, p, box, item});
       }
       const source = picture === 'face' ? node.firstElementChild :
         picture === 'old' ? e.old?.firstElementChild : art[picture];
       sprite(slot, source || back.firstElementChild, box);
     }
-    if (lastHand && lastHand.event !== hand?.event) {
+    // A reconnect may batch adjacent draws for the same player. Keep
+    // the last grip until its card lands, then pass to the next one.
+    hands.sort((a,b)=>a.event.start-b.event.start);
+    const [first,second] = hands;
+    hand = first;
+    if (second && first.p >= 1 && second.p >= 0) {
+      hand = second;
+      if (first.event.kind==='deal' && second.event.kind==='deal') {
+        second.item.from = {cx:first.box.cx, cy:first.box.cy};
+      }
+    }
+    if (hand?.item.from) hand.box.from = hand.item.from;
+    if (lastHand && !hand) {
       globalThis.PlayerHand?.frame(lastHand.event, 1.45, lastHand.box);
     }
     if (hand) globalThis.PlayerHand?.frame(hand.event, hand.p, hand.box);
