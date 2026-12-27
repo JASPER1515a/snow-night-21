@@ -57,8 +57,7 @@ window.paintCards=function(target,cards,pick,newRound){
   if(pick)a.onclick=()=>pick(i);else a.setAttribute('role','img');
   a.setAttribute('aria-label',label+(pick?' 교체':''));
   const cv=document.createElement('canvas');cv.width=32;cv.height=44;paint(cv,card);a.append(cv);
-  if(newRound)a.style.animationDelay=i*65+'ms';
-  if(old){if(old.dataset.key.replace('pick','')===label)a.style.animation='none';old.replaceWith(a)}else target.append(a)
+  if(old)old.replaceWith(a);else target.append(a)
  });
  while(target.children.length>count)target.lastElementChild.remove();
 }

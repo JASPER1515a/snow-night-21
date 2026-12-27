@@ -101,6 +101,65 @@
         strike(at, .075, 1200, level * 1.6, 580, .72);
       };
       switch (name) {
+        case 'riffle':
+          // Two half-decks release short, staggered groups of paper edges.
+          strike(t, .333, 1480, .044, 3220, .7, .145);
+          for (let i = 0; i < 18; i++) {
+            const u = i / 17;
+            const at = t + .307 * (1.28 * u - .28 * u * u) + rand(0, .003);
+            const hz = (i % 2 ? 2070 : 1690) * (1 + .68 * u) * rand(.89, 1.1);
+            const level = (.044 + .04 * Math.sin(Math.PI * u)) * rand(.8, 1.15);
+            strike(at, .026, hz, level, hz * .57, .8, .001);
+          }
+          break;
+        case 'square':
+          strike(t, .066, 194, .054, 96);
+          strike(t, .052, 1320, .103, 550, .8, .001);
+          strike(t + .004, .042, 3240, .04, 1980, .83);
+          break;
+        // Separate cues so a card can travel for any length of time.
+        case 'toss': {
+          const pitch = rand(.91, 1.08);
+          strike(t, .096, 2150 * pitch, .093, 5100 * pitch, .78, .016);
+          strike(t + .023, .068, 3600 * pitch, .072, 1040 * pitch, 1.4);
+          strike(t + .026, .031, 495 * pitch, .023, 225 * pitch);
+          break;
+        }
+        case 'land':
+          strike(t, .028, rand(1460, 2050), .084, 690, .72, .001);
+          strike(t + .003, .034, rand(265, 325), .031, 115);
+          strike(t + .018, .019, 3400, .025, 1740, .82);
+          break;
+        case 'slide':
+          // Two edges brushing the felt in opposite directions.
+          strike(t, .13, 1120, .132, 3210, .71, .028);
+          strike(t + .075, .152, 3150, .091, 740, 1.05, .032);
+          strike(t + .096, .049, 4620, .039, 1850, .85);
+          break;
+        case 'lift':
+          strike(t, .043, 1390, .068, 850, .88);
+          strike(t + .014, .246, 2358, .032, 2351);
+          strike(t + .014, .125, 3783, .014);
+          strike(t + .076, .114, 3103, .018, 3086);
+          strike(t + .078, .058, 4630, .026, 2660, 1.1);
+          break;
+        case 'sip':
+          // A quiet rush of liquid, tiny rising bubbles, then a low swallow.
+          strike(t, .31, 890, .11, 1740, 1.1, .079);
+          for (const delay of [.05, .088, .153, .205, .231]) {
+            const hz = rand(330, 588);
+            strike(t + delay, .046, hz, rand(.011, .023), hz * 1.65, 0, .005);
+          }
+          strike(t + .232, .13, 206, .035, 321, 0, .024);
+          strike(t + .287, .188, 293, .047, 109, 0, .019);
+          strike(t + .325, .164, 690, .081, 245, .95, .007);
+          break;
+        case 'returnGlass':
+          knock(t, .061);
+          strike(t, .053, 2400, .073, 920, 1.3);
+          strike(t + .003, .19, 2362, .024, 2358);
+          strike(t + .041, .084, 3070, .012, 3063);
+          break;
         case 'deal':
           strike(t, .15, rand(2800, 3500), .16, 950, .85, .031);
           strike(t + .035, .12, 5000, .066, 1850, 1.2);

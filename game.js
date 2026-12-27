@@ -32,12 +32,14 @@ mix();document.addEventListener('click',()=>{activated=true;mix()},{capture:true
 document.addEventListener('visibilitychange',mix);
 $('music').oninput=e=>{volume=+e.target.value;save('music',volume);mix()};
 $('fx').onchange=e=>{fx=e.target.checked;save('fx',fx);mix();Foley.play('click')};
-function modal(which){['helpPanel','exitPanel','audioPanel'].forEach(id=>visible(id,id===which));$('dialog').showModal();Foley.play('click')}
+function modal(which){['helpPanel','exitPanel','audioPanel','giftPanel'].forEach(id=>visible(id,id===which));$('dialog').showModal();Foley.play('click')}
 $('sound').onclick=()=>modal('audioPanel');$('rules').onclick=$('how').onclick=()=>modal('helpPanel');
 $('dialog').onclick=e=>{if(e.target===$('dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}};
 $('full').hidden=!document.fullscreenEnabled;
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{note('이 브라우저에서는 전체 화면을 지원하지 않습니다.')}};
 let noteTimer;function note(s){clearTimeout(noteTimer);$('note').textContent=s;visible('note',true);noteTimer=setTimeout(()=>visible('note',false),2450)}
+let pending=null;
+function dismiss(){pending=null;DealerSet.reset();window.dispatchEvent(new Event('tablechange'));if(!$('giftPanel').hidden&&$('dialog').open)$('dialog').close()}
 let game=null,room=null,view=null,role='',key='',busy=false,status='',swapping=false,startedAt=0,slowTimer,moveAt=0;
 const linkFor=code=>location.href.split('#')[0]+'#join='+code;
 const show=(screen)=>{
@@ -47,6 +49,7 @@ function route(hash=''){
  try{history.replaceState(null,'',location.pathname+location.search+hash)}catch{}
 }
 function reset(){
+ dismiss();
  clearTimeout(slowTimer);const previous=room;room=null;previous?.leave();
  game=view=null;role=key=status='';busy=swapping=false;visible('note',false);
  try{sessionStorage.removeItem('snow-active')}catch{}
@@ -62,6 +65,7 @@ $('copy').onclick=async()=>{let done=false;try{await navigator.clipboard.writeTe
  note(done?'초대 링크를 복사했습니다.':'선택된 링크를 길게 눌러 복사하세요.');Foley.play('click')};
 $('link').onclick=()=>$('link').select();
 function lobby(s){
+ dismiss();
  show('lobby');let host=role==='host',long=Date.now()-startedAt>18000;
  const ended=s==='closed'||s==='full',initial=s==='join';
  visible('linkRow',host&&!ended);visible('join',initial);
@@ -85,28 +89,42 @@ function connect(r,k){
 }
 $('join').onclick=()=>connect('guest',key);
 function move(action,index){
- if(!view||busy||(room&&status!=='playing')||performance.now()-moveAt<190)return;
+ if(!view||busy||DealerSet.playing||(room&&status!=='playing')||performance.now()-moveAt<190)return;
  moveAt=performance.now();swapping=false;
  if(action==='stand')Foley.play('stand');
  if(room){room.act(action,index);return}
  try{BJ.act(game,0,action,index);render(BJ.view(game,0))}catch(e){note(e.message)}
 }
 document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>move(b.dataset.move));
-$('drink').onclick=()=>{swapping=true;Foley.play('click');render(view)};
+$('bottle').onclick=()=>{
+ const me=view?.players[view.seat];
+ if(DealerSet.playing||!me?.canBuyBottle)return;
+ $('balance').textContent=fmt(me.chips)+' → '+fmt(me.chips-500);
+ modal('giftPanel')
+};
+$('keep').onclick=()=>$('dialog').close();
+$('buy').onclick=()=>{
+ if(DealerSet.playing||busy||!view?.players[view.seat].canBuyBottle)return;
+ $('dialog').close();move('bottle')
+};
+$('drink').onclick=()=>{if(DealerSet.playing)return;swapping=true;Foley.play('click');render(view)};
 $('cancel').onclick=()=>{swapping=false;render(view)};
 const fmt=n=>n.toLocaleString('ko-KR');
 const signed=n=>(n>0?'+':'')+fmt(n);
 const word={win:'승리',push:'무승부',loss:'패배',blackjack:'블랙잭'};
 function render(v){
+ if(DealerSet.playing){pending=v;return}
+ const old=[...$('me').children];
  const prev=view;view=v;show('game');
  const isNew=!prev||v.round!==prev.round||(prev.phase==='final'&&v.phase!=='final');
  const p=v.players[v.seat],other=v.players[1-v.seat],done=v.phase!=='play',final=v.phase==='final',lost=room&&status!=='playing';
  if(isNew||p.done||!p.canSwap)swapping=false;
- if(!isNew&&v.players.some((x,i)=>x.swapRound&&!prev.players[i].swapRound)){
-   Foley.play('drink');window.dispatchEvent(new Event('pour'))
- }
- if(isNew||p.cards.length!==prev.players[v.seat].cards.length)Foley.play('deal');
- if(done&&(isNew||prev.phase==='play'))setTimeout(()=>{if(view?.phase===v.phase)Foley.play(p.delta>0?'win':p.delta<0?'loss':'click')},310);
+ const bought=v.bottleBy!=null;
+ if(bought&&$('dialog').open&&!$('giftPanel').hidden)$('dialog').close();
+ $('giftLabel').innerHTML=bought?'살짝 취함<small>'+(v.seat===v.bottleBy?'내 선물':'친구 선물')+'</small>':'한 병 선물<small>500칩</small>';
+ $('bottle').classList.toggle('given',bought);
+ $('bottle').disabled=busy||!!lost||swapping||!p.canBuyBottle;
+ $('bottle').title=bought?'이번 판이 끝날 때까지 살짝 취한 상태입니다.':p.chips<500?'칩이 부족합니다.':'딜러에게 한 병 선물하기';
  $('round').textContent='ROUND '+v.round+' / 5';
  $('steps').innerHTML='<em class="lit"></em>'.repeat(v.round)+'<em></em>'.repeat(5-v.round);
  $('chips').textContent=fmt(p.chips);$('bet').textContent=done?'이번 판 '+signed(p.chips-1000):'베팅 '+fmt(p.bet);
@@ -118,6 +136,28 @@ function render(v){
   paintCards($('friendHand'),other.cards,null,isNew);
   $('friendState').textContent=done?(other.ready?'준비 완료':other.total+'점 · '+word[other.result]):(other.done?'선택 완료':'고르는 중')+(other.swapRound?' · 술 사용':'')
  }
+ const signal=text=>{$('words').className='';$('words').textContent=text};
+ signal('잠시만 기다려 주세요.');
+ const moving=DealerSet.start(prev,v,isNew,old,signal,()=>{
+   const latest=pending||view;pending=null;
+   if(latest)render(latest)
+ });
+ window.dispatchEvent(new Event('tablechange'));
+ if(moving){
+   const before=isNew?null:prev.players[v.seat];
+   $('chips').textContent=fmt(done?p.chips-p.bet-p.delta:p.chips);
+   $('bet').textContent='베팅 '+fmt(p.bet);
+   $('dealerScore').textContent=isNew?'–':prev.dealerTotal;
+   $('myScore').textContent=before?.total??'–';
+   if(other){
+     $('friendChips').textContent=fmt(done?other.chips-other.bet-other.delta:other.chips)+'칩';
+     $('friendState').textContent='진행 중'
+   }
+   for(const id of ['play','cancel','next','wait'])visible(id,false);
+   for(const id of ['hit','stand','double','next','drink','bottle','buy'])$(id).disabled=true;
+   return
+ }
+ $('buy').disabled=$('bottle').disabled;
  let words=swapping?'바꿀 카드를 한 장 고르세요.':p.done?(p.total>21?'버스트':p.total===21?'21점':'스탠드'):'카드를 더 받으시겠어요?';
  if(done)words=(p.total>21?'버스트':v.dealerTotal>21&&p.result==='win'?'딜러 버스트':word[p.result])+'  ·  '+signed(p.delta)+'칩';
  if(final)words=(other?(p.chips>other.chips?'최종 승리':p.chips===other.chips?'최종 무승부':'최종 패배'):'5라운드 종료')+'  ·  '+(other?fmt(p.chips)+' 대 '+fmt(other.chips):'누적 '+signed(p.chips-1000)+'칩');
@@ -138,7 +178,7 @@ function boot(){
  role='guest';lobby('join')
 }
 addEventListener('pagehide',()=>room?.close());
-addEventListener('pageshow',e=>{if(e.persisted&&room){room=view=null;boot()}});
-addEventListener('hashchange',()=>{if(room)room.leave();room=game=view=null;boot()});
+addEventListener('pageshow',e=>{if(e.persisted&&room){dismiss();room=view=null;boot()}});
+addEventListener('hashchange',()=>{dismiss();if(room)room.leave();room=game=view=null;boot()});
 boot();
 })();

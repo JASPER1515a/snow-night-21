@@ -4,6 +4,7 @@
   const rounds = 5;
   const ante = 50;
   const initial = 1000;
+  const bottlePrice = 500;
   const returns = {win: 1, loss: -1, push: 0, blackjack: 1.5};
 
   function total(cards) {
@@ -21,10 +22,10 @@
     for (const s of 'SHDC') {
       for (const r of 'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')) cards.push({r, s});
     }
-    const pool = new Uint32Array(64);
+    const pool = new Uint32Array(160);
     let pos = pool.length;
-    for (let n = cards.length; n > 1; n--) {
-      // Rejection sampling keeps all remaining positions equally likely.
+    function below(n) {
+      // Reject the incomplete block to keep each outcome equally likely.
       const limit = Math.floor(4294967296 / n) * n;
       let draw;
       do {
@@ -34,16 +35,35 @@
         }
         draw = pool[pos++];
       } while (draw >= limit);
-      const j = draw % n;
+      return draw % n;
+    }
+
+    // Uniform starting order. The riffle and final cut are independent
+    // of card faces, so every complete ordering remains equally likely.
+    for (let n = cards.length; n > 1; n--) {
+      const j = below(n);
       [cards[n - 1], cards[j]] = [cards[j], cards[n - 1]];
     }
-    return cards;
+
+    // Gilbert–Shannon–Reeds riffle: binomial split, then drop cards
+    // from each packet in proportion to its remaining size.
+    const size = cards.length;
+    let split = 0;
+    for (let i = 0; i < size; i++) split += below(2);
+    let left = 0, right = split;
+    const riffled = [];
+    for (let n = size; n > 0; n--) {
+      riffled.push(cards[below(n) < split - left ? left++ : right++]);
+    }
+    // Lift a packet of roughly a quarter to three quarters of the deck.
+    const cut = 13 + below(27);
+    return riffled.slice(cut).concat(riffled.slice(0, cut));
   }
 
   function start(count = 1) {
     if (count !== 1 && count !== 2) throw new Error('인원은 한 명 또는 두 명으로 설정해 주세요.');
     const players = Array.from({length: count}, () => ({chips: initial, swapRound: 0}));
-    const game = {players, round: 0};
+    const game = {players, round: 0, bottleBy: null};
     deal(game);
     return game;
   }
@@ -105,6 +125,11 @@
     return !p.done && p.swapRound === 0;
   }
 
+  // Older saved tables with no bottleBy field also have a bottle available.
+  function canBuyBottle(game, p) {
+    return game.phase === 'play' && !p.done && game.bottleBy == null && p.chips >= bottlePrice;
+  }
+
   function act(game, seat, action, index) {
     const p = player(game, seat);
     if (action === 'ready') {
@@ -118,6 +143,12 @@
     }
     if (game.phase !== 'play' || p.done) throw new Error('이번 라운드의 선택이 끝났습니다.');
     switch (action) {
+      case 'bottle':
+        if (game.bottleBy != null) throw new Error('이번 판에는 이미 딜러에게 한 병을 건넸습니다.');
+        if (p.chips < bottlePrice) throw new Error('술 한 병을 사려면 500칩이 필요합니다.');
+        p.chips -= bottlePrice;
+        game.bottleBy = seat;
+        return;
       case 'hit':
         p.cards.push(game.deck.pop());
         break;
@@ -157,10 +188,11 @@
         total: visible ? total(p.cards) : null,
         chips: p.chips, bet: p.bet, swapRound: p.swapRound, done: p.done,
         ready: p.ready, result: p.result, delta: p.delta,
-        canDouble: canDouble(game, p), canSwap: canSwap(p)
+        canDouble: canDouble(game, p), canSwap: canSwap(p), canBuyBottle: canBuyBottle(game, p)
       };
     });
-    return {round: game.round, phase: game.phase, dealer, dealerTotal: total(dealer), players, seat};
+    return {round: game.round, phase: game.phase, bottleBy: game.bottleBy ?? null,
+      dealer, dealerTotal: total(dealer), players, seat};
   }
 
   globalThis.BJ = Object.freeze({start, act, view, total});

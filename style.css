@@ -42,10 +42,17 @@ h2{font-size:clamp(24px,3.9vh,48px);line-height:1.2;color:#ffe0a8}
 #friendHand{--cw:min(5.2vh,6vw);margin:.42em auto 0}
 .score{position:absolute;right:calc(100% + 16px);text-align:center;color:#d5e1d0;font-size:clamp(14px,1.85vh,21px);white-space:nowrap;line-height:1.25;font-weight:700}
 .score b{display:block;font:bold clamp(22px,3.4vh,42px)/1.1 Georgia;color:#ffda95}
-.card{display:block;flex:none;width:var(--cw);aspect-ratio:32/44;position:relative;filter:drop-shadow(0 .45vh 0 #041a1d9c);animation:drop .22s steps(5,end) backwards}
+.card{display:block;flex:none;width:var(--cw);aspect-ratio:32/44;position:relative;filter:drop-shadow(0 .45vh 0 #041a1d9c)}
 .card+.card{margin-left:calc(var(--cw)*var(--offset,.085))}.card canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 button.card{transition:transform .1s}button.card:enabled{filter:drop-shadow(0 0 5px #ffcb67);cursor:pointer}button.card:enabled:hover,button.card:focus-visible{transform:translateY(-7px)}
-@keyframes drop{from{transform:translate(14px,-16px);opacity:.3}to{transform:none;opacity:1}}
+#bottle{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:9px;margin-top:1.15em;padding:7px 12px;min-height:46px;font-size:clamp(13px,1.8vh,19px);color:#ffe3ae;background:#472232;border:2px solid #ce9259;box-shadow:0 3px #190f20,inset 0 2px #693242;line-height:1.35}
+#bottle svg{width:1.2em;height:2em}#bottle small{display:block;color:#ffd079;font:700 .92em/1.3 "Malgun Gothic",sans-serif}
+#bottle.given{color:#ffb1a2;background:#351d30;opacity:1;filter:none;pointer-events:none;border-color:#865263}
+#bottle:enabled:active{transform:translateY(2px)}
+@media(max-width:720px),(max-aspect-ratio:1/1){
+ #bottle{font-size:11px;gap:4px;padding:3px 5px;margin-top:6px;min-height:37px;width:100%}
+ #bottle svg{width:12px}
+}
 #words{padding:0 7px;color:#c8ddd6;font-size:clamp(15px,2.15vh,23px);font-weight:700;text-align:center;word-break:keep-all}
 #words.bright{color:#ffdb93}#words.loss{color:#ffac9d}
 #controls .btn{min-width:clamp(100px,10.8vw,188px);height:clamp(43px,6.7vh,73px);font-size:clamp(15px,2.15vh,23px)}
@@ -84,5 +91,10 @@ label{display:flex;justify-content:space-between;align-items:center}input[type=r
  #app{--sky:min(51%,115vw)}
  #app[data-screen=game]{--sky:min(39%,92vw)}
  #lobby{gap:1.9vh}#linkRow{width:99%}#linkRow .btn{padding:0 10px;min-width:108px}
+}
+@media(max-height:520px) and (orientation:portrait){
+ #app .round{left:55px;top:14px}
+ #meta{bottom:calc(100% - var(--sky) + 5px)}
+ #bottle{margin-top:3px}
 }
 @media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}
